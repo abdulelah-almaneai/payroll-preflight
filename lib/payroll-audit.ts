@@ -1,3 +1,11 @@
+// ============================================================================
+// Payroll Preflight — Payroll Audit Engine
+// ----------------------------------------------------------------------------
+// P1.2: كل Finding يحمل الآن ruleCode ثابتاً (01-07) مربوطاً بـrules-catalog.ts
+// ============================================================================
+
+import { getRuleCodeByFindingName, type RuleCode } from "./rules-catalog.ts";
+
 export type Severity = "Critical" | "Warning" | "Review";
 
 export type PayrollRow = {
@@ -23,6 +31,7 @@ export type Finding = {
   rule: string;
   evidence: string;
   action: string;
+  ruleCode: RuleCode;
 };
 
 export const DEMO_ROWS: PayrollRow[] = [
@@ -241,7 +250,13 @@ export function parsePayrollCsv(text: string) {
 
 export function analyzePayroll(rows: PayrollRow[]) {
   const findings: Finding[] = [];
-  const add = (finding: Finding) => findings.push(finding);
+  const add = (finding: Omit<Finding, "ruleCode">) => {
+    const ruleCode = getRuleCodeByFindingName(finding.rule);
+    if (!ruleCode) {
+      throw new Error("Unknown rule name (missing in rules-catalog.ts): " + finding.rule);
+    }
+    findings.push({ ...finding, ruleCode });
+  };
   const byEmployee = new Map<string, PayrollRow[]>();
   const byBank = new Map<string, PayrollRow[]>();
 
