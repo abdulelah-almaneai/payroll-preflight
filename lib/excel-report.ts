@@ -166,6 +166,8 @@ export function buildExcelAuditReport({
     }],
   ];
 
+  // P1.3: "Rule Code" column added before "Rule" to enable Power BI grouping
+  // and to provide a stable identifier independent of the rule display name.
   const findingHeaders = [
     "Audit ID",
     "Audit Date",
@@ -176,6 +178,7 @@ export function buildExcelAuditReport({
     "Severity",
     "Employee ID(s)",
     "Employee",
+    "Rule Code",
     "Rule",
     "Evidence",
     "Recommended Action",
@@ -199,6 +202,7 @@ export function buildExcelAuditReport({
       severityCell(finding.severity),
       valueCell(finding.employeeIds.join("; ")),
       valueCell(finding.employee),
+      valueCell(finding.ruleCode),
       valueCell(finding.rule),
       valueCell(finding.evidence),
       valueCell(finding.action),
@@ -233,7 +237,7 @@ export function buildExcelAuditReport({
       data: findingsLog,
       columns: [
         { width: 22 }, { width: 19 }, { width: 12 }, { width: 20 }, { width: 30 }, { width: 12 },
-        { width: 14 }, { width: 22 }, { width: 30 }, { width: 30 }, { width: 55 }, { width: 44 },
+        { width: 14 }, { width: 22 }, { width: 30 }, { width: 10 }, { width: 30 }, { width: 55 }, { width: 44 },
         { width: 22 }, { width: 20 }, { width: 38 }, { width: 24 }, { width: 18 }, { width: 38 },
       ],
       stickyRowsCount: 1,
