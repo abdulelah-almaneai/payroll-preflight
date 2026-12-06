@@ -20,6 +20,10 @@ import {
   AUDIT_RULES,
   DEMO_ROWS,
 } from "../lib/payroll-audit.ts";
+import {
+  ALL_RULE_CODES,
+  getRuleCodeByFindingName,
+} from "../lib/rules-catalog.ts";
 
 // ----------------------------------------------------------------------------
 // العقد المرجعي — القيم المتوقعة من الـHandover
@@ -33,15 +37,15 @@ const EXPECTED = {
   counts: { Critical: 5, Warning: 2, Review: 2 },
   decision: "HOLD",
   findings: [
-    { severity: "Critical", rule: "Duplicate employee ID",        employeeIds: ["EMP-1007"] },
-    { severity: "Critical", rule: "Net pay mismatch",             employeeIds: ["EMP-1008"] },
-    { severity: "Critical", rule: "Non-positive net pay",         employeeIds: ["EMP-1009"] },
-    { severity: "Critical", rule: "Net pay mismatch",             employeeIds: ["EMP-1009"] },
-    { severity: "Critical", rule: "Post-termination payment",     employeeIds: ["EMP-1011"] },
-    { severity: "Warning",  rule: "Shared bank account",          employeeIds: ["EMP-1005", "EMP-1006"] },
-    { severity: "Warning",  rule: "Unexplained payroll variance", employeeIds: ["EMP-1009"] },
-    { severity: "Review",   rule: "Documented payroll variance",  employeeIds: ["EMP-1010"] },
-    { severity: "Review",   rule: "Missing bank account",         employeeIds: ["EMP-1012"] },
+    { severity: "Critical", ruleCode: "01", rule: "Duplicate employee ID",        employeeIds: ["EMP-1007"] },
+    { severity: "Critical", ruleCode: "03", rule: "Net pay mismatch",             employeeIds: ["EMP-1008"] },
+    { severity: "Critical", ruleCode: "04", rule: "Non-positive net pay",         employeeIds: ["EMP-1009"] },
+    { severity: "Critical", ruleCode: "03", rule: "Net pay mismatch",             employeeIds: ["EMP-1009"] },
+    { severity: "Critical", ruleCode: "06", rule: "Post-termination payment",     employeeIds: ["EMP-1011"] },
+    { severity: "Warning",  ruleCode: "02", rule: "Shared bank account",          employeeIds: ["EMP-1005", "EMP-1006"] },
+    { severity: "Warning",  ruleCode: "05", rule: "Unexplained payroll variance", employeeIds: ["EMP-1009"] },
+    { severity: "Review",   ruleCode: "05", rule: "Documented payroll variance",  employeeIds: ["EMP-1010"] },
+    { severity: "Review",   ruleCode: "07", rule: "Missing bank account",         employeeIds: ["EMP-1012"] },
   ],
   ruleCodes: ["01", "02", "03", "04", "05", "06", "07"],
 };
@@ -70,7 +74,7 @@ test("P0 lock: total net payroll equals SAR 144,250", () => {
 });
 
 // ----------------------------------------------------------------------------
-// 4) عدد الموظفين المُعلَّمين (الذين ظهر لهم finding واحد على الأقل)
+// 4) عدد الموظفين المُعلَّمين
 // ----------------------------------------------------------------------------
 test("P0 lock: 8 employees are flagged", () => {
   const result = analyzePayroll(DEMO_ROWS);
@@ -88,14 +92,15 @@ test("P0 lock: severity counts and transfer decision are frozen", () => {
 });
 
 // ----------------------------------------------------------------------------
-// 6) كل finding على حدة — الاسم والدليل والموظف
-//    (هذا هو الفراغ الذي كانت الاختبارات السابقة لا تغطيه)
+// 6) كل finding على حدة — الاسم والكود والدليل والموظف
+//    (P1.4: extended to include ruleCode)
 // ----------------------------------------------------------------------------
-test("P0 lock: every finding is present with the expected severity, rule, and employee", () => {
+test("P0 lock: every finding is present with the expected severity, ruleCode, rule, and employee", () => {
   const result = analyzePayroll(DEMO_ROWS);
 
   const normalize = (finding) => ({
     severity: finding.severity,
+    ruleCode: finding.ruleCode,
     rule: finding.rule,
     employeeIds: [...finding.employeeIds].sort(),
   });
@@ -114,5 +119,40 @@ test("P0 lock: audit rule catalog keeps 7 stable codes", () => {
   assert.deepEqual(
     AUDIT_RULES.map(([code]) => code),
     EXPECTED.ruleCodes,
+  );
+});
+
+// ----------------------------------------------------------------------------
+// 8) P1.4: ruleCode agrees with the rules catalog
+//    (protects against drift between payroll-audit engine and rules-catalog)
+// ----------------------------------------------------------------------------
+test("P1.4 lock: every finding's ruleCode agrees with the rules catalog", () => {
+  const result = analyzePayroll(DEMO_ROWS);
+
+  for (const finding of result.findings) {
+    const catalogCode = getRuleCodeByFindingName(finding.rule);
+    assert.equal(
+      finding.ruleCode,
+      catalogCode,
+      `finding "${finding.rule}" has ruleCode="${finding.ruleCode}" but catalog says "${catalogCode}"`,
+    );
+  }
+});
+
+// ----------------------------------------------------------------------------
+// 9) P1.4: demo findings exercise all 7 rule codes
+//    (protects against silent loss of rule coverage in DEMO_ROWS)
+// ----------------------------------------------------------------------------
+test("P1.4 lock: demo findings exercise all 7 rule codes", () => {
+  const result = analyzePayroll(DEMO_ROWS);
+
+  const observed = [...new Set(result.findings.map((f) => f.ruleCode))].sort();
+  const expected = [...ALL_RULE_CODES].sort();
+  const missing = expected.filter((c) => !observed.includes(c));
+
+  assert.deepEqual(
+    observed,
+    expected,
+    `demo should cover every rule code; missing: ${missing.length ? missing.join(", ") : "none"}`,
   );
 });
