@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { buildExcelAuditReport } from "@/lib/excel-report";
+import { exportPowerBiCsv } from "@/lib/powerbi-export.ts";
 import {
   analyzePayroll,
   AUDIT_RULES,
@@ -107,6 +108,23 @@ export default function Home() {
         .join(",")
     );
     downloadText("payroll-preflight-findings.csv", header.join(",") + "\n" + lines.join("\n"));
+  };
+
+  const exportPowerBi = () => {
+    const report = exportPowerBiCsv({
+      rows,
+      analysis,
+      sourceFile: fileName,
+    });
+    const blob = new Blob([report.csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = report.fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
   };
 
   const exportExcelReport = async () => {
@@ -377,6 +395,13 @@ export default function Home() {
             </button>
             <button className="button secondary" type="button" onClick={exportFindings} disabled={!totalFindings}>
               Export CSV for integration
+            </button>
+            <button
+              type="button"
+              onClick={exportPowerBi}
+              className="button secondary"
+            >
+              Download Power BI CSV
             </button>
             <button className="button secondary" type="button" onClick={() => void copyReviewNote()}>
               {copied ? "Review note copied" : "Copy review note"}
